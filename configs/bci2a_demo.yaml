@@ -1,0 +1,56 @@
+experiment:
+  name: bci2a_ig_smap_demo
+  seed: 13
+  output_dir: results/bci2a_ig_smap_demo
+
+data:
+  dataset: bciciv-2a
+  data_root: data/bciciv-2a
+  processed_dir: data/processed/bciciv-2a
+  subjects: [A01]
+  sessions: [T]
+  preload: true
+  picks: eeg
+  resample_hz: 128
+  bandpass_hz: [8, 30]
+  trialwise: true
+  channel_group_preset: bci2a_motor
+  # BCI IV 2a labels in many MNE/GDF annotations:
+  # 769 left hand, 770 right hand, 771 feet, 772 tongue.
+  event_ids:
+    left_hand: 769
+    right_hand: 770
+    feet: 771
+    tongue: 772
+  epoch:
+    tmin: 0.5
+    tmax: 3.5
+    reject_by_annotation: true
+  covariance:
+    window_samples: 128
+    step_samples: 64
+    shrinkage: 0.05
+
+model:
+  delta: 1
+  history: 0
+  lags: [1, 2]
+  theta: 1.0
+  ridge: 0.05
+  metric: logeuclidean
+  standardize: true
+  threshold: 0.02
+  min_samples: 100
+  n_splits: 5
+
+analysis:
+  # Class-wise graphs avoid pooling incompatible task conditions.
+  run_all_trials: false
+  run_by_class: true
+  classes: [left_hand, right_hand, feet, tongue]
+
+surrogates:
+  enabled: false
+  method: circular_shift_by_trial
+  n: 5
+  min_shift: 1

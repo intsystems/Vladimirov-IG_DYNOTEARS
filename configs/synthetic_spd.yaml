@@ -1,0 +1,40 @@
+experiment:
+  name: synthetic_spd_smoke
+  seed: 11
+  output_dir: results/synthetic_spd_smoke
+
+data:
+  n_nodes: 3
+  n_steps: 150
+  burn_in: 50
+  latent_noise: 0.02
+  coupling_strength: 1.2
+  self_strength: 0.2
+  spd_dim: 3
+  curvature: 1.0
+  observation_noise: 0.005
+  edges:
+    # source, target, lag
+    - [0, 1, 1]
+    - [0, 2, 2]
+
+model:
+  delta: 1
+  history: 0
+  lags: [1, 2]
+  theta: 0.5
+  ridge: 0.5
+  metric: logeuclidean
+  standardize: true
+  threshold: 0.0
+  min_samples: 25
+
+evaluation:
+  top_k: null
+  save_plots: true
+
+surrogates:
+  enabled: true
+  method: circular_shift
+  n: 5
+  min_shift: 5

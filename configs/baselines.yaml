@@ -1,0 +1,31 @@
+experiment:
+  name: synthetic_baselines
+  output_dir: results/synthetic_baselines
+  bci_output_dir: results/bci2a_baselines
+
+baselines:
+  var_granger:
+    enabled: true
+    ridge: 0.001
+    alpha_level: 0.05
+  pcmci:
+    enabled: true
+    plus_enabled: true
+    pc_alpha: 0.2
+    tau_max: 5
+    alpha_level: 0.05
+    independence_test: parcorr
+  dynotears:
+    enabled: true
+    lambda_w: 0.05
+    lambda_a: 0.05
+    max_iter: 100
+    w_threshold: 0.0
+  transfer_entropy:
+    enabled: true
+    history: 1
+    n_bins: 6
+  euclidean_smap:
+    enabled: true
+    theta: 2.0
+    ridge: 0.01

@@ -1,0 +1,45 @@
+experiment:
+  name: tg_s2_b1_nonlinear_smoke
+  output_dir: results/timegraph/tg_s2_b1_nonlinear_smoke
+
+data:
+  source: synthetic
+  scenario: tg_s2_b1_nonlinear_smoke
+  variant_id: B1
+  seed: 302
+  n_graphs: 2
+  n_vars: 4
+  n_points: 170
+  max_lag: 2
+  edge_probability: 0.4
+  coupling_strength: 0.40
+  noise: 0.08
+  missing_policy: none
+  irregular_policy: regular
+  confounded: false
+
+state:
+  type: lag_covariance_spd
+  embedding_dim: 4
+  embedding_delay: 1
+  window: 18
+  step: 2
+  shrinkage: 0.05
+  regularization: 1.0e-8
+  geometry: log_euclidean
+
+model:
+  delta: 1
+  history: 0
+  lags: [1, 2]
+  theta: 1.0
+  ridge: 0.1
+  metric: logeuclidean
+  standardize: true
+  threshold: 0.02
+  min_samples: 20
+  n_splits: 2
+
+evaluation:
+  primary_metric: summary_auprc
+  threshold: 0.02

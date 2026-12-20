@@ -1,0 +1,45 @@
+experiment:
+  name: cd_s2_clean_nonlinear
+  output_dir: results/causaldynamics/cd_s2_clean_nonlinear
+
+data:
+  source: synthetic
+  scenario: cd_s2_clean_nonlinear
+  seed: 202
+  n_graphs: 2
+  n_nodes: 5
+  node_dim: 3
+  n_timesteps: 180
+  edge_probability: 0.35
+  lag_choices: [1, 2]
+  noise: 0.10
+  coupling_strength: 0.55
+  nonlinear: true
+  standardize: true
+
+state:
+  type: spd_covariance
+  window: 14
+  step: 2
+  shrinkage: 0.05
+  regularization: 1.0e-8
+  geometry: log_euclidean
+
+model:
+  delta: 1
+  history: 0
+  lags: [1, 2]
+  theta: 1.2
+  ridge: 0.1
+  metric: logeuclidean
+  standardize: true
+  threshold: 0.02
+  min_samples: 20
+  n_splits: 2
+
+methods:
+  ig_dynotears: true
+
+evaluation:
+  primary_metric: auprc
+  threshold: 0.02

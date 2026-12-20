@@ -1,0 +1,906 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage[round]{natbib}
+
+\title{IG-DYNOTEARS: Dynamic Causal Discovery with Causal Effect Ranking}
+\author{}
+\date{}
+
+\newcommand{\Pa}{\operatorname{Pa}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\rankop}{\operatorname{rank}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Acal}{\mathcal{A}}
+\newcommand{\Ecal}{\mathcal{E}}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\tr}{\mathrm{tr}}
+
+\begin{document}
+\emergencystretch=3em
+\maketitle
+
+\begin{abstract}
+This document summarizes the current computational evidence for IG-DYNOTEARS
+under the task of \emph{dynamic causal discovery with causal effect ranking}.
+The method is not evaluated only as a binary support detector. It returns both a
+dynamic graph $\widehat G$ and scores $\widehat s_{i\to j}$ intended to rank
+causal effect strengths $\theta^\star_{i\to j}$. The central estimand in this
+work is a distributional effect: the local change induced by an intervention in
+the target conditional transition law. IG-DYNOTEARS estimates this effect with a
+Fisher/KL score. The main result is that original-scale Fisher scoring improves
+true-edge effect ranking in controlled mixed-family regimes where raw dynamic
+coefficients are weak proxies for causal effect size. DREAM4 Size100 is reported
+separately as an external large-graph binary graph-recovery robustness check.
+\end{abstract}
+
+\section{Related Work}
+\label{sec:related_work}
+
+Causal discovery for multivariate time series combines ideas from
+probabilistic graphical models, structural causal models, and temporal
+prediction. Probabilistic graphical models provide a compact representation
+of high-dimensional distributions by encoding conditional dependence
+structure through graphs, and Bayesian networks give a directed
+factorization of the joint distribution under conditional independence
+assumptions \citep{koller2009probabilistic}. In temporal domains, this
+framework naturally leads to dynamic Bayesian networks, which represent
+dependencies both within a time slice and across time slices
+\citep{dean1989modeling,koller2009probabilistic}. Such models are
+particularly relevant for causal analysis because temporal ordering
+constrains lagged relations, whereas contemporaneous relations still require
+additional structural assumptions.
+
+Classical approaches to time-series causality are rooted in Granger
+causality, where a variable is considered causal if its past improves the
+prediction of another variable \citep{granger1969investigating}.
+Information-theoretic extensions, such as transfer entropy, generalize this
+idea by measuring directed information transfer under conditioning on past
+histories \citep{schreiber2000measuring}. More recent constraint-based
+methods, including PCMCI and PCMCI+, address autocorrelation,
+high dimensionality, and nonlinear conditional dependencies through
+conditional independence testing \citep{runge2019detecting,runge2020discovering}.
+These methods provide important baselines for temporal causal discovery,
+but their performance depends on the reliability of conditional independence
+tests and on assumptions about the underlying data-generating process.
+
+A separate line of work formulates causal discovery as a score-based
+structure learning problem. NOTEARS introduced a continuous optimization
+approach to directed acyclic graph learning by replacing combinatorial graph
+search with a smooth acyclicity constraint \citep{zheng2018dags}.
+DYNOTEARS extended this framework to multivariate time series by learning
+dynamic Bayesian networks with both lagged and contemporaneous edges
+\citep{pamfil2020dynotears}. In this setting, lagged edges are naturally
+oriented forward in time, while contemporaneous edges are constrained to
+form an acyclic graph. Subsequent methods further developed differentiable
+acyclicity constraints and broadened the modeling class beyond the original
+linear Gaussian setting \citep{zheng2020learning,bello2022dagma}.
+
+Nonlinear temporal causal discovery has also received substantial attention.
+Methods such as TCDF, neural Granger-causal models, and NTS-NOTEARS aim
+to capture nonlinear dependencies and time-delay structure that may be
+missed by linear autoregressive models
+\citep{nauta2019causal,tank2021neural,sun2023ntsnotears}. These methods
+increase representational flexibility and are often effective in complex
+time-series settings. However, their edge scores are frequently tied to
+model-specific parameters, neural attributions, or prediction-based
+importance measures. As a result, edge magnitudes may be difficult to
+compare across variables with different scales, noise levels, or conditional
+distributions.
+
+Another relevant stream of literature concerns causal discovery for mixed
+or non-Gaussian data. Many early NOTEARS-style methods rely on squared-error
+objectives and are therefore naturally aligned with linear Gaussian
+structural equation models. This assumption is restrictive in applications
+involving binary, count-valued, ordinal, or otherwise heterogeneous
+variables. Generalized linear and generalized structural equation models
+address this limitation by allowing variable-specific conditional
+distributions \citep{koller2009probabilistic,park2024causal}. Related work
+on Poisson structural equation models and mixed-type causal discovery
+further demonstrates the importance of matching the local likelihood to the
+statistical nature of each variable \citep{park2019learning,park2024causal}.
+
+IG-DYNOTEARS is positioned at the intersection of these developments. It
+retains the dynamic Bayesian network structure and continuous
+acyclicity-based optimization of DYNOTEARS, but replaces purely
+coefficient-based edge interpretation with a distribution-aware perspective.
+Instead of treating edge strength only as the magnitude of a regression
+coefficient, IG-DYNOTEARS evaluates edges according to their effect on the
+local conditional distribution of the child variable. This distinction is
+important for heterogeneous time series, where equal coefficient magnitudes
+may correspond to substantially different distributional effects depending
+on the variable type and conditional family.
+
+Information geometry provides the conceptual foundation for this
+distribution-aware interpretation. It studies statistical models as
+geometric objects and characterizes local changes in probability
+distributions through divergence, Fisher information, and dual geometric
+structures \citep{amari2000methods,amari2016information}. These ideas have
+also motivated natural-gradient optimization, where the geometry of the
+statistical model is used to define more appropriate optimization directions
+than those induced by the Euclidean parameter space \citep{amari1998natural}.
+In the present work, however, information geometry is not introduced as a
+standalone causal discovery principle. Rather, it is used to calibrate edge
+strength and optimization in a dynamic Bayesian network whose local
+mechanisms are modeled through conditional exponential-family
+distributions. The detailed mathematical construction is therefore deferred
+to the theoretical section.
+
+Information-geometric ideas have appeared previously in causal inference,
+including work on information-geometric causal inference, causal-mechanism
+independence, and information flow \citep{daniusis2012inferring,janzing2012information}.
+These approaches are conceptually related but differ in their modeling
+target. They typically focus on causal direction, independence between cause
+and mechanism, or information flow in statistical manifolds. IG-DYNOTEARS
+instead addresses dynamic structure learning in multivariate time series and
+integrates information-geometric calibration into a DYNOTEARS-style
+optimization framework.
+
+Finally, recent causal analysis frameworks increasingly distinguish graph
+recovery from effect quantification. In practical applications, recovering a
+causal graph is often insufficient; one also needs to rank candidate drivers
+by their substantive influence on target variables. Existing tools and
+methodologies for causal effect estimation and arrow-strength
+quantification address this need after a graph has been specified or learned
+\citep{runge2019detecting,blobaum2024dowhygcm}. IG-DYNOTEARS moves this
+concern into the structure-learning stage by associating learned temporal
+and contemporaneous edges with distributional effect scores. These scores
+should be interpreted as local, model-based measures of conditional
+distributional influence rather than as universal interventional effects
+under arbitrary confounding.
+
+Overall, existing work provides scalable dynamic structure learning,
+nonlinear temporal causal discovery, and mixed-type likelihood modeling, but
+these strands are rarely combined with information-geometric edge
+calibration. The main gap addressed by IG-DYNOTEARS is therefore the
+learning of dynamic causal graphs in which edge selection and ranking are
+adapted to the conditional distributional geometry of each variable. This
+allows the method to move beyond sparse coefficient graphs toward sparse
+distributional-effect graphs for heterogeneous multivariate time series.
+
+\section{Problem Formulation and Methodology}
+\label{sec:problem_methodology}
+
+We consider the problem of causal discovery in multivariate time series under
+the additional requirement that recovered causal links should be ranked by
+their effect strength. Let
+\[
+X_t = (X_t^1,\ldots,X_t^d), \qquad t=1,\ldots,T,
+\]
+be a $d$-dimensional observed time series, and let $L$ be the maximum lag. The
+method receives $(X_{1:T}, L)$ as input and returns two objects:
+\[
+(X_{1:T},L) \mapsto (\widehat G,\widehat s),
+\]
+where $\widehat G$ is an estimated dynamic causal graph and $\widehat s$ is a
+collection of edge scores used to rank the strength of causal effects.
+
+\subsection{Dynamic causal graph}
+
+The target dynamic causal graph is defined over variables of the form
+$X_{t-\ell}^i \to X_t^j$, where $i,j\in\{1,\ldots,d\}$ and
+$\ell\in\{0,\ldots,L\}$. The case $\ell=0$ corresponds to contemporaneous
+effects within the same time slice, while $\ell>0$ corresponds to lagged
+effects. We denote the true edge set by
+\[
+G^\star =
+\left\{
+(i,\ell,j):
+X^i_{t-\ell} \in \Pa^\star(X_t^j)
+\right\}.
+\]
+For contemporaneous links we exclude self-loops, so that $i\neq j$ when
+$\ell=0$. Lagged self-effects, such as $X_{t-\ell}^j\to X_t^j$ for
+$\ell>0$, are allowed and correspond to autoregressive temporal persistence.
+
+The graph can be represented by one contemporaneous adjacency matrix
+$W\in\mathbb R^{d\times d}$ and lagged adjacency matrices
+$A^{(1)},\ldots,A^{(L)}\in\mathbb R^{d\times d}$. Under the convention used
+throughout this work, $W_{ij}$ represents a contemporaneous edge
+$X_t^i\to X_t^j$, and $A_{ij}^{(\ell)}$ represents a lagged edge
+$X_{t-\ell}^i\to X_t^j$.
+
+If contemporaneous effects are included, the within-slice graph induced by
+$W$ must be acyclic. This condition prevents directed cycles inside a single
+time slice and makes the transition model compatible with a conditional
+Bayesian network representation. Lagged edges do not require an additional
+acyclicity constraint because temporal order already orients them from past
+to future. Dynamic Bayesian networks provide the probabilistic graphical
+model background for this representation \citep{koller2009probabilistic},
+while NOTEARS and DYNOTEARS provide the continuous optimization framework for
+acyclic structure learning in static and dynamic settings
+\citep{zheng2018dags,pamfil2020dynotears}.
+
+\subsection{Causal discovery and effect ranking}
+
+The task has two distinct components. The first component is binary graph
+recovery:
+\[
+\widehat G \approx G^\star.
+\]
+This asks whether the algorithm correctly identifies the support of the
+dynamic causal graph.
+
+The second component is causal effect ranking. For every candidate edge
+$(i,\ell,j)$, let
+\[
+\theta^\star_{i,\ell,j}
+\]
+denote the target causal effect strength. At the pair level, lag-specific
+effects can be aggregated as
+\[
+\theta^\star_{i\to j}
+=
+\max_{\ell=1,\ldots,L}
+\theta^\star_{i,\ell,j},
+\]
+or, alternatively, by an $\ell_2$ aggregation over lags. The corresponding
+estimated score is denoted by
+\[
+\widehat s_{i\to j}
+=
+\max_{\ell=1,\ldots,L}
+\widehat s_{i,\ell,j}.
+\]
+Effect ranking asks whether the ordering induced by $\widehat s$ agrees with
+the ordering induced by $\theta^\star$. Thus, support recovery and effect
+ranking are related but not equivalent objectives. A method may correctly
+identify many graph edges while assigning poor relative importance to the true
+causal drivers.
+
+\subsection{Causal and statistical assumptions}
+
+The causal interpretation of the learned graph relies on the following
+standard assumptions. First, the observed process is assumed to be Markovian
+of order at most $L$, possibly after conditioning on observed contextual
+covariates $C_t$. Second, the relevant causal parents of each $X_t^j$ are
+assumed to be contained in the candidate set
+\[
+\{X_t^i: i\neq j\}
+\cup
+\{X_{t-\ell}^i: i=1,\ldots,d,\; \ell=1,\ldots,L\}
+\cup C_t.
+\]
+Third, contemporaneous effects, when included, are assumed to form an acyclic
+within-slice graph. Fourth, unobserved confounding is not explicitly handled
+by the current formulation. Under these assumptions, the estimated graph is
+interpreted as a model-based approximation to the direct dynamic causal
+structure of the observed system.
+
+\subsection{Distributional causal effect}
+
+The central effect notion in IG-DYNOTEARS is Variant C, a distributional effect:
+not a raw regression coefficient, but a local change in the conditional
+transition law of the target variable.
+For a lagged edge $X_{t-\ell}^i\to X_t^j$, we define the direct
+distributional effect as
+\[
+\theta^\star_{i,\ell,j}(\delta)
+=
+\mathbb E
+\left[
+D
+\left(
+P(X_t^j \mid do(X_{t-\ell}^i=x+\delta), C_t),
+P(X_t^j \mid do(X_{t-\ell}^i=x), C_t)
+\right)
+\right],
+\label{eq:distributional_effect_general}
+\]
+where $D$ is a divergence or distance between probability distributions and
+$C_t$ denotes the conditioning context appropriate for a direct temporal
+effect. This formulation measures how much the conditional law of the child
+variable changes under a local intervention on the parent variable.
+
+This definition separates the scientific estimand from a particular
+parameterization. In a linear Gaussian model, the coefficient may be a useful
+proxy for effect size. In heterogeneous time series with different scales,
+noise levels, or outcome families, however, equal coefficient magnitudes may
+correspond to very different changes in the target distribution. The purpose
+of the information-geometric score is to express edge strength in units of
+local distributional change rather than in raw coefficient units.
+
+\subsection{Conditional transition model}
+
+IG-DYNOTEARS models the one-step transition law by a product of local
+conditional mechanisms:
+\[
+p(x_t \mid x_{t-1:t-L}, C_t)
+=
+\prod_{j=1}^d
+p_j
+\left(
+x_t^j
+\mid
+x_t^{\Pa_W(j)},
+x_{t-1:t-L}^{\Pa_A(j)},
+C_t
+\right).
+\label{eq:conditional_dbn_factorization}
+\]
+When $W$ is acyclic, this factorization defines a valid conditional Bayesian
+network within each time slice.
+
+For heterogeneous data, each local mechanism can be specified as a
+conditional exponential-family model:
+\[
+p_j(x \mid \eta,\phi_j)
+=
+\exp
+\left\{
+T_j(x)\eta
+-
+A_j(\eta)
++
+B_j(x;\phi_j)
+\right\},
+\label{eq:exponential_family_local}
+\]
+where $\eta$ is the natural parameter, $A_j$ is the log-partition function,
+$T_j$ is the sufficient statistic, and $\phi_j$ denotes possible nuisance or
+dispersion parameters. The natural parameter is modeled as
+\[
+\eta_t^j
+=
+b_j
++
+\sum_{i\neq j} W_{ij}X_t^i
++
+\sum_{\ell=1}^{L}\sum_{i=1}^{d}
+A_{ij}^{(\ell)}X_{t-\ell}^i
++
+\Gamma_j^\top C_t.
+\label{eq:natural_parameter_model}
+\]
+This formulation includes Gaussian, Bernoulli-logistic, Poisson, categorical,
+and related generalized linear transition models. The Gaussian identity-link
+case reduces to the least-squares transition model used in the executable
+v0 implementation.
+
+\subsection{Graph-constrained likelihood optimization}
+
+Let $n=T-L$ be the number of usable transition samples. For a given graph
+parameterization $(W,A,\Gamma,\phi)$, define the empirical negative
+log-likelihood risk
+\[
+\mathcal R(W,A,\Gamma,\phi)
+=
+\frac{1}{n}
+\sum_{t=L+1}^{T}
+\sum_{j=1}^{d}
+\ell_j(x_t^j;\eta_t^j,\phi_j),
+\qquad
+\ell_j(x_t^j;\eta_t^j,\phi_j)
+=
+-\log p_j(x_t^j\mid \eta_t^j,\phi_j).
+\label{eq:empirical_nll}
+\]
+The general IG-DYNOTEARS structure-learning problem is
+\[
+\begin{aligned}
+	\min_{W,A,\Gamma,\phi}
+	\quad &
+	\mathcal R(W,A,\Gamma,\phi)
+	+
+	\lambda_W\|W\|_{1,\mathrm{off}}
+	+
+	\lambda_A\sum_{\ell=1}^{L}\|A^{(\ell)}\|_1
+	+
+	\lambda_\Gamma\|\Gamma\|_1
+	\\
+	\text{s.t.}
+	\quad &
+	h(W)=0,
+	\qquad
+	\diag(W)=0,
+\end{aligned}
+\label{eq:ig_dynotears_optimization}
+\]
+where
+\[
+h(W)=\operatorname{tr}\left(\exp(W\circ W)\right)-d
+\label{eq:notears_constraint}
+\]
+is the NOTEARS acyclicity constraint. If contemporaneous effects are disabled,
+then $W=0$ and the optimization is lagged-only.
+
+The constrained problem can be solved using an augmented Lagrangian:
+\[
+\mathcal L_{\rho,\alpha}
+=
+\mathcal R(W,A,\Gamma,\phi)
++
+\lambda_W\|W\|_{1,\mathrm{off}}
++
+\lambda_A\sum_{\ell=1}^{L}\|A^{(\ell)}\|_1
++
+\lambda_\Gamma\|\Gamma\|_1
++
+\frac{\rho}{2}h(W)^2
++
+\alpha h(W).
+\label{eq:augmented_lagrangian}
+\]
+This preserves the main DYNOTEARS idea: continuous score-based optimization
+over weighted adjacency matrices, with a smooth equality constraint enforcing
+acyclicity of the contemporaneous graph.
+
+\subsection{Information-geometric edge score}
+
+The information-geometric part of the method is introduced after, or inside,
+the likelihood optimization through the scale on which edge effects are
+measured. In an exponential family, the Fisher information with respect to the
+natural parameter is
+\[
+I_j(\eta)
+=
+A_j''(\eta)
+=
+\Var_{\eta}[T_j(X^j)].
+\label{eq:fisher_expfam}
+\]
+For two nearby conditional distributions, the local KL expansion gives
+\[
+\KL(p_{\eta}\,\|\,p_{\eta+d\eta})
+=
+\frac{1}{2}
+I_j(\eta)(d\eta)^2
++
+o(|d\eta|^2).
+\label{eq:local_kl_fisher}
+\]
+Thus, Fisher information converts a perturbation of the natural parameter into
+a local perturbation of the probability distribution. This is the core
+information-geometric principle used by IG-DYNOTEARS \citep{amari2016information}.
+
+For a lagged edge $X_{t-\ell}^i\to X_t^j$, the contribution of that edge to
+the natural parameter is
+\[
+\delta\eta_t^j
+=
+A_{ij}^{(\ell)}X_{t-\ell}^i.
+\]
+The Fisher/KL edge score is therefore defined as
+\[
+\widehat S_F(i,\ell,j)
+=
+\left[
+\frac{1}{n}
+\sum_{t=L+1}^{T}
+I_j(\widehat\eta_t^j)
+\left(
+\widehat A_{ij}^{(\ell)}X_{t-\ell}^i
+\right)^2
+\right]^{1/2}.
+\label{eq:fisher_edge_score}
+\]
+At the pair level, we aggregate over lags:
+\[
+\widehat S_F(i\to j)
+=
+\max_{\ell=1,\ldots,L}
+\widehat S_F(i,\ell,j).
+\label{eq:fisher_edge_score_aggregated}
+\]
+The corresponding raw DYNOTEARS score is
+\[
+\widehat S_{\mathrm{raw}}(i\to j)
+=
+\max_{\ell=1,\ldots,L}
+|\widehat A_{ij}^{(\ell)}|.
+\label{eq:raw_dynotears_score}
+\]
+The key difference is that $\widehat S_{\mathrm{raw}}$ ranks edges by
+coefficient magnitude, whereas $\widehat S_F$ ranks edges by their estimated
+local effect on the child node's conditional distribution.
+
+For the Gaussian v0 estimator with identity link and residual variance
+$\sigma_j^2$, the Fisher information for the conditional mean is
+$1/\sigma_j^2$. In this case, Eq.~\eqref{eq:fisher_edge_score} reduces to
+\[
+\widehat S_F(i,\ell,j)
+=
+\left[
+\frac{1}{n}
+\sum_{t=L+1}^{T}
+\frac{
+	\left(
+	\widehat A_{ij}^{(\ell)}X_{t-\ell}^i
+	\right)^2
+}{
+	\widehat\sigma_j^2
+}
+\right]^{1/2}.
+\label{eq:gaussian_fisher_edge_score}
+\]
+
+\subsection{Original-scale Fisher scoring}
+
+For numerical stability, the model may be fitted on standardized variables.
+However, edge effects should be evaluated in the original measurement scale
+when the scientific target is a distributional change in the original process.
+For the Gaussian v0 model, let
+\[
+Z_t^j = \frac{X_t^j-m_j}{s_j}
+\]
+be the standardized variable. If the standardized fit gives
+$\widehat A_{ij,\mathrm{std}}^{(\ell)}$ and residual variance
+$\widehat\sigma^2_{j,\mathrm{std}}$, then the corresponding original-scale
+quantities are
+\[
+\widehat A_{ij,\mathrm{orig}}^{(\ell)}
+=
+\frac{s_j}{s_i}
+\widehat A_{ij,\mathrm{std}}^{(\ell)},
+\qquad
+\widehat\sigma^2_{j,\mathrm{orig}}
+=
+s_j^2
+\widehat\sigma^2_{j,\mathrm{std}}.
+\label{eq:original_scale_transform}
+\]
+The original-scale Fisher score is obtained by substituting these quantities
+into Eq.~\eqref{eq:gaussian_fisher_edge_score}. This distinction matters
+because standardization can improve optimization while obscuring the effect
+scale on which interventions in the original variables are interpreted.
+
+\subsection{Fisher-aware sparsity and optimization}
+
+The current implementation uses Fisher/KL geometry primarily as an edge-scoring
+layer after graph estimation. The same geometry can also be incorporated into
+the optimization objective. A Fisher-aware lagged sparsity penalty can be
+defined as
+\[
+\Omega_A^{\mathrm{IG}}(A)
+=
+\sum_{\ell=1}^{L}
+\sum_{i,j}
+\omega_{ij}^{(\ell)}
+|A_{ij}^{(\ell)}|,
+\label{eq:fisher_weighted_l1}
+\]
+where
+\[
+\omega_{ij}^{(\ell)}
+=
+\left[
+\frac{1}{n}
+\sum_{t=L+1}^{T}
+I_j(\eta_t^j)
+(X_{t-\ell}^i)^2
+\right]^{1/2}.
+\label{eq:fisher_weight}
+\]
+This penalty applies sparsity in distributional-effect units rather than in
+raw coefficient units. It is especially relevant for mixed-family data because
+Gaussian, Bernoulli, Poisson, and categorical variables have different
+curvature and variance functions.
+
+Information geometry can also enter the numerical optimization through
+Fisher-preconditioned updates. For a target-wise parameter vector $\beta_j$ and
+design matrix $Z_j$, a local Fisher block has the form
+\[
+G_j(\beta_j)
+=
+\frac{1}{n}
+Z_j^\top D_j Z_j
++
+\varepsilon I,
+\qquad
+D_j
+=
+\diag\left(
+I_j(\eta_{L+1}^j),\ldots,I_j(\eta_T^j)
+\right).
+\label{eq:fisher_block}
+\]
+A natural-gradient or Fisher-preconditioned step replaces the Euclidean update
+direction by
+\[
+\beta_j
+\leftarrow
+\beta_j
+-
+\gamma
+G_j(\beta_j)^{-1}
+\nabla_{\beta_j}\mathcal L_{\rho,\alpha}.
+\label{eq:fisher_preconditioned_update}
+\]
+This preconditioning is not the main causal contribution of the method; rather,
+it is a computational way to respect the local geometry of the conditional
+statistical model.
+
+\subsection{Quality criteria}
+
+Because the method has two outputs, graph support and effect scores, evaluation
+must use two classes of metrics.
+
+For graph recovery, each candidate edge $e=(i,\ell,j)$ is assigned a binary
+label
+\[
+y_e^\star = \mathbb I\{e\in G^\star\}.
+\]
+The estimated edge scores are then evaluated as binary classifiers using
+AUPRC, AUROC, best F1, and structural Hamming distance. These metrics assess
+whether the support of $\widehat G$ matches the support of $G^\star$.
+
+For effect ranking, the evaluation is restricted to true causal edges:
+\[
+E^\star = \{e: y_e^\star=1\}.
+\]
+The main ranking criterion is Spearman correlation between estimated scores
+and oracle effect strengths:
+\[
+Q_{\mathrm{rank}}
+=
+\rho_{\mathrm{Spearman}}
+\left(
+\{\widehat s_e: e\in E^\star\},
+\{\theta^\star_e: e\in E^\star\}
+\right).
+\label{eq:true_edge_spearman}
+\]
+This metric asks whether the method orders true causes by effect size. It is
+therefore different from support recovery: false positives are central for
+AUPRC/AUROC, while true-edge Spearman isolates the quality of effect ranking
+among the actual causal links.
+
+A bridge between support recovery and effect ranking is an effect-weighted
+precision--recall criterion. If the top-$k$ selected edges are denoted by
+$S_k$, an effect-weighted recall can be defined as
+\[
+\operatorname{wRecall}(k)
+=
+\frac{
+	\sum_{e\in S_k\cap E^\star}\theta^\star_e
+}{
+	\sum_{e\in E^\star}\theta^\star_e
+}.
+\label{eq:effect_weighted_recall}
+\]
+This rewards recovering stronger true causal effects earlier in the ranked
+edge list.
+
+\subsection{Role of information geometry}
+
+Information geometry plays four roles in IG-DYNOTEARS. First, it defines the
+estimand: an edge is important if it induces a large local change in the
+child's conditional distribution. Second, it supplies the local metric for
+measuring this change through the KL/Fisher approximation. Third, it provides a
+common scale for heterogeneous outcome families, making Gaussian, Bernoulli,
+Poisson, and other conditional mechanisms comparable at the level of
+distributional perturbation. Fourth, it suggests Fisher-aware regularization
+and Fisher-preconditioned optimization as principled extensions of the
+likelihood-based structure-learning problem.
+
+The resulting interpretation is that standard DYNOTEARS learns sparse
+coefficient graphs, whereas IG-DYNOTEARS aims to learn sparse
+distributional-effect graphs. The distinction is essential in mixed-family or
+heteroscedastic time series, where coefficient magnitude is not a reliable
+proxy for the causal effect on the target transition law.
+
+\subsection{Scope of the current implementation}
+
+The experiments in this work evaluate a Gaussian v0 implementation in which
+the graph is estimated using a DYNOTEARS-style lagged transition model and
+edges are subsequently scored by the original-scale Fisher/KL criterion. Thus,
+the current evidence should be interpreted as evidence for Fisher/KL
+distributional-effect scoring, not as a claim that IG-DYNOTEARS universally
+dominates DYNOTEARS for binary graph support recovery. Extending the optimizer
+itself to fully family-aware likelihoods with Fisher-aware penalties is a
+natural next step.
+
+\section{Main Results}
+\label{sec:main_results}
+
+Section~\ref{sec:problem_methodology} defines the two-output task
+$(X_{1:T},L)\mapsto(\widehat G,\widehat s)$, the distributional effect
+$\theta^\star_{i\to j}$, and the information-geometric scores used below. The
+main controlled benchmark instantiates that setup with a mixed-family dynamic
+Bayesian-network generator: Gaussian, Bernoulli, and Poisson targets are driven
+by lagged parents through their natural parameters. Since the generator is
+known, it provides the oracle Fisher/KL effect used for effect-ranking
+evaluation.
+
+The reported large run uses $d=30$ variables, $T=1000$ time points, lag order
+$L=2$, and 50 graph instances per regime. We focus on four regimes:
+\texttt{S1\_unequal\_scale\_gaussian} as a scale sanity check, plus
+\texttt{S3}, \texttt{S4}, and \texttt{S6} as distributional-effect regimes.
+Graph recovery is evaluated by AUPRC and AUROC. Effect ranking is evaluated by
+Spearman correlation between $\widehat s_{i\to j}$ and
+$\theta^\star_{i\to j}$ on true off-diagonal edges, as in
+Eq.~\eqref{eq:true_edge_spearman}. The proposed score in this section is the
+original-scale Fisher score defined by
+Eqs.~\eqref{eq:gaussian_fisher_edge_score}--\eqref{eq:original_scale_transform};
+the main structural baseline is the raw DYNOTEARS score in
+Eq.~\eqref{eq:raw_dynotears_score}.
+
+\begin{table}[H]
+\centering
+\caption{Compact summary of the 30-node mixed-family benchmark. AUPRC/AUROC
+measure binary graph recovery; true-edge Spearman measures ranking of
+$\theta^\star_{i\to j}$.}
+\label{tab:compact-main}
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+method & graph AUPRC & graph AUROC & true-edge Spearman \\
+\midrule
+IG-DYNOTEARS Fisher original-scale & 0.7532 & 0.9515 & 0.7520 \\
+DYNOTEARS raw score & 0.8514 & 0.9565 & 0.6262 \\
+Family-aware optimizer v0 & 0.8289 & 0.9487 & 0.5319 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:compact-main} is the central result. Raw DYNOTEARS remains the
+stronger binary support detector in the mixed-family run, while original-scale
+Fisher scoring gives the strongest true-edge effect ranking. The method should
+therefore be presented as an effect-aware dynamic causal discovery method, not
+as a universal replacement for coefficient-based graph recovery.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{../../results/mixed_family_effect_recovery_large30_figures/effect_spearman_by_method.pdf}
+    \caption{True-edge causal effect ranking by method. Original-scale Fisher
+    scoring gives the strongest ranking of $\theta^\star_{i\to j}$.}
+    \label{fig:effect-spearman}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Primary paired comparison over graph instances.}
+\label{tab:primary-paired}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+metric & pairs & mean delta & 95\% CI & win rate \\
+\midrule
+true-edge Spearman & 200 & 0.1258 & [0.1092, 0.1422] & 0.975 \\
+support AUPRC & 200 & -0.0982 & [-0.1220, -0.0744] & 0.190 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The paired comparison is original-scale Fisher minus raw DYNOTEARS. The positive
+true-edge Spearman delta and negative support-AUPRC delta are not a
+contradiction; they show that support recovery and causal effect ranking are
+different objectives.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{../../results/mixed_family_effect_recovery_large30_figures/fisher_vs_raw_delta_by_regime.pdf}
+    \caption{Paired true-edge Spearman deltas for original-scale Fisher scoring
+    versus raw DYNOTEARS. The effect-ranking gain is positive across the
+    reported regimes.}
+    \label{fig:fisher-raw-delta}
+\end{figure}
+
+\section{S6 Stress Test}
+\label{sec:s6_stress_test}
+
+The \texttt{S6\_anti\_coefficient\_effect} regime is the clearest stress test:
+it is constructed so that high raw coefficients need not correspond to high
+oracle Fisher/KL effects. In terms of Section~\ref{sec:problem_methodology},
+the regime separates the coefficient score
+$S_{\mathrm{raw}}(i\to j)$ from the effect target
+$\theta^\star_{i\to j}$. In the focused S3/S4/S6 comparison,
+original-scale Fisher reaches $0.6866$ true-edge Spearman overall, while raw
+DYNOTEARS reaches $0.5277$. The S6-specific rank visualization is the most
+direct diagnostic.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{../../results/mixed_family_effect_recovery_large30_figures/s6_oracle_rank_vs_method_rank.pdf}
+    \caption{S6 oracle rank versus method rank on true edges. The diagonal is
+    perfect effect ranking. Original-scale Fisher is visually closer to the
+    oracle rank than raw coefficient scoring.}
+    \label{fig:s6-rank}
+\end{figure}
+
+\section{Family-Aware Follow-Up}
+\label{sec:family_aware_follow_up}
+
+The family-aware follow-up asks whether using native Gaussian, Bernoulli, and
+Poisson likelihoods is enough to remove the Fisher/KL advantage. The current v0
+optimizer is lagged-only and target-wise: it optimizes a family-specific NLL
+with an L1 penalty, then scores source-lag blocks by NLL gain.
+
+\begin{table}[H]
+\centering
+\caption{Focused S3/S4/S6 family-aware comparison.}
+\label{tab:family-aware}
+\small
+\begin{tabular}{lrrr}
+\toprule
+method & support AUPRC & true-edge Spearman & EffectWeightedAUPRC \\
+\midrule
+Original-scale Fisher & 0.7138 & 0.6866 & 0.6563 \\
+Family-aware optimizer v0 & 0.8289 & 0.5319 & 0.6210 \\
+Raw DYNOTEARS & 0.8271 & 0.5277 & 0.6128 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The family-aware optimizer improves over the older post-selection family-aware
+scorer and slightly improves over raw DYNOTEARS on true-edge Spearman. It still
+does not replace original-scale Fisher scoring. The next method step should add
+Fisher/KL-aware scoring or regularization inside the family-aware optimizer
+rather than treating family-specific likelihood alone as sufficient.
+
+\section{DREAM4 Size100 Robustness}
+\label{sec:dream4_size100}
+
+DREAM4 Size100 is the first external large-graph robustness benchmark. The
+adapter loads five in-silico networks as independent perturbation trajectories
+with shape $(10,21,100)$ per network and evaluates directed gold-standard graph
+recovery. DREAM4 is not used to validate $\theta^\star_{i\to j}$: the current
+adapter does not construct oracle distributional effects from the underlying GNW
+kinetic models. It is graph-recovery-only evidence.
+
+\begin{table}[H]
+\centering
+\caption{DREAM4 Size100 graph-recovery robustness benchmark.}
+\label{tab:dream4-size100}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+method & graph AUPRC & graph AUROC & best F1 & SHD \\
+\midrule
+IG-DYNOTEARS Fisher & 0.0818 & 0.6390 & 0.0578 & 3890.4 \\
+Family-aware optimizer v0 & 0.0816 & 0.6395 & 0.1335 & 568.4 \\
+IG-DYNOTEARS Fisher original-scale & 0.0619 & 0.6331 & 0.0505 & 5337.6 \\
+DYNOTEARS raw score & 0.0508 & 0.6338 & 0.0950 & 1281.4 \\
+PCMCI+ & 0.0436 & 0.5858 & 0.0474 & 5372.2 \\
+PCMCI & 0.0279 & 0.5188 & 0.0406 & 9676.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:dream4-size100} shows that IG-DYNOTEARS Fisher and the
+family-aware optimizer are competitive on external 100-node graph recovery.
+PCMCI and PCMCI+ completed successfully, but each DREAM4 trajectory has many
+more variables than time points; this Tigramite warning should be reported as a
+caveat rather than treated as a failure.
+
+\section{Limitations and Next Steps}
+\label{sec:limitations_next_steps}
+
+The current evidence supports a narrow claim. IG-DYNOTEARS improves
+distributional-effect ranking in controlled regimes where coefficient magnitude
+is a poor effect proxy. It does not universally dominate raw DYNOTEARS for
+binary support recovery. The executable estimator is Gaussian v0, the main runs
+disable contemporaneous edges, and hidden confounding is not handled.
+
+PCMCI, PCMCI+, transfer entropy, and VAR-Granger remain important graph-recovery
+or information-flow controls, but their scores are not calibrated Fisher/KL
+distributional effects. CausalDynamics and TimeGraph remain secondary robustness
+candidates. The next methodological step is a family-aware optimizer with
+Fisher/KL-aware scoring or regularization, followed by a benchmark table that
+separates graph recovery from effect ranking for every method.
+
+\section{Conclusion}
+
+The compact conclusion is:
+\begin{quote}
+IG-DYNOTEARS uses information geometry to turn dynamic edge scores into local
+distributional-effect scores. This improves causal effect ranking when raw
+coefficient magnitude is not a reliable proxy for causal effect.
+\end{quote}
+
+\addcontentsline{toc}{section}{\protect\numberline{}References}
+\bibliographystyle{unsrtnat}
+\bibliography{references.bib}
+
+\end{document}

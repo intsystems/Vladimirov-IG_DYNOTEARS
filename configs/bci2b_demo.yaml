@@ -1,0 +1,55 @@
+experiment:
+  name: bci2b_ig_smap_demo
+  seed: 17
+  output_dir: results/bci2b_ig_smap_demo
+  baseline_output_dir: results/bci2b_baselines
+
+data:
+  dataset: bciciv-2b
+  data_root: data/bciciv-2b
+  processed_dir: data/processed/bciciv-2b
+  subjects: [B01]
+  sessions: [01T, 02T, 03T]
+  preload: true
+  picks: eeg
+  resample_hz: 128
+  bandpass_hz: [8, 30]
+  trialwise: true
+  event_ids:
+    left_hand: 769
+    right_hand: 770
+  epoch:
+    tmin: 0.5
+    tmax: 3.5
+    reject_by_annotation: true
+  covariance:
+    window_samples: 64
+    step_samples: 32
+    shrinkage: 0.05
+  channel_groups:
+    c3: [C3]
+    cz: [Cz]
+    c4: [C4]
+
+model:
+  delta: 1
+  history: 0
+  lags: [1, 2]
+  theta: 1.0
+  ridge: 0.05
+  metric: logeuclidean
+  standardize: true
+  threshold: 0.02
+  min_samples: 100
+  n_splits: 5
+
+analysis:
+  run_all_trials: false
+  run_by_class: true
+  classes: [left_hand, right_hand]
+
+surrogates:
+  enabled: false
+  method: circular_shift_by_trial
+  n: 5
+  min_shift: 1

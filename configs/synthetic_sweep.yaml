@@ -1,0 +1,37 @@
+experiment:
+  name: synthetic_spd_sweep
+  seed: 101
+  output_dir: results/synthetic_spd_sweep
+
+data:
+  n_nodes: 3
+  n_steps: 140
+  burn_in: 50
+  latent_noise: 0.02
+  coupling_strength: 1.0
+  self_strength: 0.25
+  spd_dim: 3
+  curvature: 0.8
+  observation_noise: 0.005
+  edges:
+    - [0, 1, 1]
+    - [0, 2, 2]
+
+model:
+  delta: 1
+  history: 0
+  lags: [1, 2]
+  theta: 0.5
+  ridge: 0.5
+  metric: logeuclidean
+  standardize: true
+  threshold: 0.0
+  min_samples: 25
+  n_splits: 5
+
+sweep:
+  repeats: 2
+  parameters:
+    coupling_strength: [0.6, 1.2]
+    latent_noise: [0.02, 0.08]
+    curvature: [0.5, 1.0]

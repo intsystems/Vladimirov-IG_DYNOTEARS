@@ -1,0 +1,45 @@
+experiment:
+  name: cd_s1_clean_small
+  output_dir: results/causaldynamics/cd_s1_clean_small
+
+data:
+  source: synthetic
+  scenario: cd_s1_clean_small
+  seed: 101
+  n_graphs: 2
+  n_nodes: 4
+  node_dim: 3
+  n_timesteps: 150
+  edge_probability: 0.35
+  lag_choices: [1, 2]
+  noise: 0.05
+  coupling_strength: 0.45
+  nonlinear: false
+  standardize: true
+
+state:
+  type: spd_covariance
+  window: 12
+  step: 2
+  shrinkage: 0.05
+  regularization: 1.0e-8
+  geometry: log_euclidean
+
+model:
+  delta: 1
+  history: 0
+  lags: [1, 2]
+  theta: 0.8
+  ridge: 0.1
+  metric: logeuclidean
+  standardize: true
+  threshold: 0.02
+  min_samples: 20
+  n_splits: 2
+
+methods:
+  ig_dynotears: true
+
+evaluation:
+  primary_metric: auprc
+  threshold: 0.02
