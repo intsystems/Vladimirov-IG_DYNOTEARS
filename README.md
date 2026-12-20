@@ -2,7 +2,7 @@
 
 ## Paper and conference materials
 
-- [Paper in Russian (PDF)](docs/paper/ig_dynotears_final_ru.pdf) and [English (PDF)](docs/paper/ig_dynotears_final_en.pdf), with LaTeX sources in the same directory.
+- [Journal manuscript (PDF)](docs/paper/journal-2026-12-14/vladimirovea-manuscript.pdf) for «Информатика и её применения» and [LaTeX source](docs/paper/journal-2026-12-14/vladimirovea-manuscript.tex), with figures in the same directory.
 - [Conference paper (PDF)](docs/ioi-2026/vladimirovea_ig_dynotears_ioi_2026.pdf) and [LaTeX source](docs/ioi-2026/vladimirovea_ig_dynotears_ioi_2026.tex).
 - [Conference slides (PDF)](slides/ig_dynotears_rus_target_format.pdf) and [LaTeX source](slides/ig_dynotears_rus_target_format.tex).
 

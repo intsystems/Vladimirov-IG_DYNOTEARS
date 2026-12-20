@@ -1,0 +1,579 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+%
+\documentclass[
+  12pt,
+  russian,
+  a4paper,
+]{article}
+\usepackage{lmodern}
+\usepackage{amssymb,amsmath}
+\usepackage{ifxetex,ifluatex}
+\ifnum 0\ifxetex 1\fi\ifluatex 1\fi=0 % if pdftex
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math}
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+  \setmainfont[]{Liberation Serif}
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{xcolor}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\IfFileExists{bookmark.sty}{\usepackage{bookmark}}{\usepackage{hyperref}}
+\hypersetup{
+  pdftitle={IG-DYNOTEARS: информационно-геометрическое ранжирование связей в многомерных временных рядах},
+  pdfauthor={Владимиров Эдуард Анатольевич},
+  pdflang={ru-RU},
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+\urlstyle{same} % disable monospaced font for URLs
+\usepackage[left=2.5cm,right=1.8cm,top=2cm,bottom=2cm]{geometry}
+\usepackage{longtable,booktabs}
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
+\def\maxheight{\ifdim\Gin@nat@height>\textheight\textheight\else\Gin@nat@height\fi}
+\makeatother
+% Scale images if necessary, so that they will not overflow the page
+% margins by default, and it is still possible to overwrite the defaults
+% using explicit options in \includegraphics[width, height, ...]{}
+\setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+% Set default figure placement to htbp
+\makeatletter
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{10em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\ifxetex
+  % Load polyglossia as late as possible: uses bidi with RTL langages (e.g. Hebrew, Arabic)
+  \usepackage{polyglossia}
+  \setmainlanguage[]{russian}
+\else
+  \usepackage[shorthands=off,main=russian]{babel}
+\fi
+
+\title{IG-DYNOTEARS: информационно-геометрическое ранжирование связей в
+многомерных временных рядах}
+\author{Владимиров Эдуард Анатольевич}
+\date{}
+
+\begin{document}
+\maketitle
+
+Московский физико-технический институт (национальный исследовательский
+университет), Физтех-школа прикладной математики и информатики; Россия,
+141701, Московская область, Долгопрудный, Институтский пер., 9. Email:
+ymnik432@gmail.com.
+
+\textbf{Аннотация.} В работе рассматривается обнаружение направленных
+связей в многомерных временных рядах с дополнительным требованием:
+найденные связи необходимо ранжировать по изменению условного
+распределения целевой переменной. Предлагается гауссова версия
+IG-DYNOTEARS, сочетающая динамическую регрессионную модель, взвешенную
+по информации Фишера регуляризацию и распределительную оценку ребра. В
+контролируемом эксперименте на 200 синтетических системах с 30
+переменными оценка в исходной шкале повышает корреляцию Спирмена на
+известных истинных рёбрах с заданным Fisher-эталоном с 0,626 до 0,752.
+Одновременно площадь под кривой «точность --- полнота» при
+восстановлении графа снижается с 0,851 до 0,753. Результат показывает
+необходимость раздельной оценки структуры графа и порядка существующих
+связей. Приведены ограничения интерпретации оценки, включая зависимость
+от опорной точки, модельную спецификацию и отсутствие учёта скрытого
+смешения.
+
+\textbf{Ключевые слова:} многомерные временные ряды; направленные связи;
+DYNOTEARS; информация Фишера; ранжирование рёбер; разреженная модель.
+
+\textbf{Финансирование.} Работа выполнена без внешнего финансирования.
+
+\hypertarget{ux432ux432ux435ux434ux435ux43dux438ux435}{%
+\section{1. Введение}\label{ux432ux432ux435ux434ux435ux43dux438ux435}}
+
+В работе решается задача обнаружения направленных связей между
+компонентами многомерного временного ряда. Требуется получить граф и
+оценить относительную выраженность его рёбер. Эти результаты
+используются при выборе переменных для дальнейшего исследования и при
+интерпретации динамической модели. Наличие ребра и величина его
+распределительного вклада отвечают на разные вопросы. Поэтому качество
+определения структуры и качество ранжирования существующих связей
+необходимо проверять раздельно.
+
+В линейной модели ребро часто оценивают модулем коэффициента. Такой
+способ удобен, однако коэффициент выражается в единицах измерения
+переменных и не учитывает остаточную неопределённость целевого
+механизма. Одинаковые коэффициенты могут соответствовать различным
+изменениям условного распределения. В качестве альтернативы
+рассматривается оценка, учитывающая информацию Фишера. Она переводит
+изменение параметра в локальное изменение вероятностного закона {[}1{]}.
+
+Предлагается IG-DYNOTEARS --- гауссова динамическая модель с весами
+Фишера в L1-регуляризации и при оценивании рёбер. Исследуется конкретный
+вопрос: насколько такая оценка согласуется с заданным распределительным
+эталоном синтетического генератора и как изменение оценки отражается на
+восстановлении носителя графа. Универсальное превосходство по всем
+критериям не предполагается. Основной результат состоит в
+экспериментально установленном компромиссе между этими целями.
+
+\hypertarget{ux441ux443ux449ux435ux441ux442ux432ux443ux44eux449ux438ux435-ux43fux43eux434ux445ux43eux434ux44b}{%
+\section{2. Существующие
+подходы}\label{ux441ux443ux449ux435ux441ux442ux432ux443ux44eux449ux438ux435-ux43fux43eux434ux445ux43eux434ux44b}}
+
+Причинность по Грейнджеру определяется через улучшение прогноза при
+добавлении прошлых значений переменной {[}2{]}. В линейной векторной
+авторегрессии это приводит к проверке групп лаговых коэффициентов.
+Предиктивная интерпретация не тождественна результату внешнего
+вмешательства: вывод зависит от наблюдаемого набора переменных и
+спецификации модели. Трансферная энтропия описывает направленный
+информационный вклад прошлого источника {[}3{]}. В многомерном случае
+существенен выбор множества условливания и способ оценки информационных
+величин.
+
+PCMCI сочетает отбор кандидатов в родители и проверки условной
+независимости {[}4{]}. PCMCI+ дополнительно рассматривает одновременные
+зависимости и их ориентацию при соответствующих предпосылках {[}5{]}.
+Эти методы предназначены для обнаружения структуры; статистики тестов не
+обязаны быть откалиброваны в той же шкале, что и распределительная
+оценка ребра.
+
+NOTEARS выражает ацикличность через гладкую функцию матрицы смежности
+{[}6{]}. DYNOTEARS расширяет непрерывную оптимизацию на одновременные и
+лаговые связи во временных рядах {[}7{]}. Вероятностное описание таких
+графов опирается на динамические байесовские сети {[}8{]}. В настоящей
+работе эта постановка сохраняется, а исследуемое дополнение связано с
+выбором шкалы регуляризации и ранжирования. Работа не претендует на
+первое применение информационной геометрии в причинном анализе.
+
+\hypertarget{ux43fux43eux441ux442ux430ux43dux43eux432ux43aux430-ux437ux430ux434ux430ux447ux438-ux438-ux440ux435ux430ux43bux438ux437ux43eux432ux430ux43dux43dux430ux44f-ux43cux43eux434ux435ux43bux44c}{%
+\section{3. Постановка задачи и реализованная
+модель}\label{ux43fux43eux441ux442ux430ux43dux43eux432ux43aux430-ux437ux430ux434ux430ux447ux438-ux438-ux440ux435ux430ux43bux438ux437ux43eux432ux430ux43dux43dux430ux44f-ux43cux43eux434ux435ux43bux44c}}
+
+Пусть \(X_t=(X_t^1,\ldots,X_t^d)\), \(t=1,\ldots,T\), --- наблюдаемый
+ряд, а \(L\) --- максимальный лаг. Вектор лаговых предикторов обозначим
+через \(Y_t=(X_{t-1},\ldots,X_{t-L})\). Используется соглашение:
+\(W_{ij}\) соответствует ребру \(X_t^i\to X_t^j\), а \(A_{ij}^{(\ell)}\)
+--- ребру \(X_{t-\ell}^i\to X_t^j\). Матрица \(B\) образована
+последовательным объединением лаговых блоков \(A^{(\ell)}\).
+
+При строковом представлении наблюдений модель имеет вид
+
+\[X_t=X_tW+Y_tB+b+\varepsilon_t.\]
+
+Одновременная часть, если она включена, удовлетворяет \(W_{jj}=0\) и
+ограничению
+
+\[h(W)=\operatorname{tr}\bigl(\exp(W\circ W)\bigr)-d=0.\]
+
+Лаговые собственные связи допустимы, поскольку описывают
+авторегрессионную динамику. В основном эксперименте \(W=0\). На уровне
+пары переменных наличие связи определяется хотя бы одним ненулевым
+лаговым коэффициентом; диагональ сводного графа исключается из метрик.
+
+Для фиксированных положительных дисперсий \(\sigma_j^2\) и весов
+\(\omega\) минимизируется гауссова функция
+
+\[\mathcal L=\frac{1}{2n}\sum_{t,j}\frac{R_{tj}^2}{\sigma_j^2}+\lambda_1\Omega_F(W,B)+\frac{\lambda_2}{2}(\|W\|_F^2+\|B\|_F^2)+\alpha h(W)+\frac{\rho}{2}h(W)^2,\]
+
+где \(R=X-XW-YB-b\), \(n=T-L\), а
+
+\[\Omega_F(W,B)=\sum_{i,j}\omega^W_{ij}|W_{ij}|+\sum_{k,j}\omega^B_{kj}|B_{kj}|,\qquad
+\omega^B_{kj}=\sqrt{\frac{n^{-1}\sum_tY_{tk}^2}{\sigma_j^2}+\epsilon}.\]
+
+Вес для одновременного предиктора вычисляется аналогично. L1-часть
+реализуется разделением положительных и отрицательных частей
+коэффициента; для гладкой подзадачи используется L-BFGS-B. При
+включённой одновременной части применяется дополненная функция Лагранжа.
+Дисперсии ограничиваются снизу численной константой.
+
+В используемой конфигурации обучение проводится на стандартизованных
+данных. На первом этапе \(\sigma_j^2=1\); остаточные дисперсии
+оцениваются после подгонки. Повторная подгонка с оценёнными дисперсиями
+предусмотрена отдельным параметром, но в основной серии отключена.
+Поэтому эксперимент не доказывает самостоятельного преимущества
+двухэтапной регуляризации. Основная проверяемая разница относится к
+способу оценивания рёбер после обучения.
+
+\hypertarget{ux440ux430ux441ux43fux440ux435ux434ux435ux43bux438ux442ux435ux43bux44cux43dux430ux44f-ux43eux446ux435ux43dux43aux430-ux440ux435ux431ux440ux430}{%
+\section{4. Распределительная оценка
+ребра}\label{ux440ux430ux441ux43fux440ux435ux434ux435ux43bux438ux442ux435ux43bux44cux43dux430ux44f-ux43eux446ux435ux43dux43aux430-ux440ux435ux431ux440ux430}}
+
+Для гауссова условного механизма с фиксированной дисперсией информация
+Фишера по среднему равна \(1/\sigma_j^2\). Если при фиксированных
+остальных аргументах исключить слагаемое \(a x\) из условного среднего,
+то
+
+\[D_{\mathrm{KL}}\bigl(\mathcal N(\mu,\sigma_j^2)\,\|\,\mathcal N(\mu-a x,\sigma_j^2)\bigr)=\frac{(a x)^2}{2\sigma_j^2}.\]
+
+Эта формула мотивирует гауссову оценку
+
+\[S_F(i,\ell,j)=\left[\frac1n\sum_t\frac{\bigl(\widehat A_{ij}^{(\ell)}X_{t-\ell}^i\bigr)^2}{\widehat\sigma_j^2}\right]^{1/2},\qquad
+S_F(i\to j)=\max_{\ell=1,\ldots,L}S_F(i,\ell,j).\]
+
+Для сравнения используется оценка сырых коэффициентов
+
+\[S_{\mathrm{raw}}(i\to j)=\max_\ell|\widehat A_{ij}^{(\ell)}|.\]
+
+В отличие от модуля коэффициента, \(S_F\) учитывает средний квадрат
+вклада предиктора и остаточную дисперсию цели. Это характеристика
+условного механизма модели. Она не включает распространение изменения по
+остальным путям графа и не является общей оценкой суммарного
+интервенционного эффекта.
+
+Если \(Z^i=(X^i-m_i)/s_i\), то переход от стандартизованной модели к
+исходным единицам задаётся как
+
+\[A_{ij,\mathrm{orig}}^{(\ell)}=\frac{s_j}{s_i}A_{ij,\mathrm{std}}^{(\ell)},\qquad
+\sigma_{j,\mathrm{orig}}^2=s_j^2\sigma_{j,\mathrm{std}}^2.\]
+
+В варианте original-scale в формулу оценки подставляются исходные
+значения предиктора, пересчитанные коэффициенты и дисперсии. Существенна
+опорная точка: исключается вклад относительно нуля исходной переменной,
+тогда как в стандартизованном варианте --- относительно её среднего.
+Поскольку используется второй момент, а не только дисперсия, оценка
+чувствительна к сдвигу начала отсчёта. Выигрыш original-scale нельзя
+описывать как доказательство инвариантности к произвольной замене
+координат.
+
+\hypertarget{ux44dux43aux441ux43fux435ux440ux438ux43cux435ux43dux442ux430ux43bux44cux43dux44bux439-ux43fux440ux43eux442ux43eux43aux43eux43b}{%
+\section{5. Экспериментальный
+протокол}\label{ux44dux43aux441ux43fux435ux440ux438ux43cux435ux43dux442ux430ux43bux44cux43dux44bux439-ux43fux440ux43eux442ux43eux43aux43eux43b}}
+
+Используются 30 переменных, 1000 наблюдений, максимальный лаг 2 и 50
+графов в каждом из четырёх режимов. Итого получены 200 систем. Между
+различными переменными задаётся 30 сводных направленных связей.
+Генератор также содержит собственную историю переменных; она не
+включается в сводные графовые метрики. Одновременные связи отсутствуют.
+
+Условный параметр генератора имеет вид
+
+\[\eta_j(t)=b_j+\sum_{i,\ell}A_{ij}^{(\ell)}c_i\tanh(X_{t-\ell}^i).\]
+
+Затем наблюдение формируется гауссовым, бернуллиевским или пуассоновским
+механизмом. S1 содержит гауссовы переменные с неоднородными масштабами.
+В S3 коэффициенты компенсируют заданные различия распределительной
+чувствительности. В S4 коэффициенты выравниваются, а чувствительность
+различается. В S6 величины коэффициентов намеренно противопоставлены
+распределительной характеристике; генератор может повторять построение
+системы до достижения заданной диагностической сложности. Следовательно,
+S6 является специально сконструированным стресс-тестом, а не случайной
+выборкой всех возможных механизмов.
+
+Несмотря на смешанный генератор, все основные IG-оценки здесь получены
+гауссовым оценивателем. Это проверка приближения при несовпадении
+семейства модели с данными, а не реализация общего обучения
+экспоненциальных семейств.
+
+Операционный эталон протокола определяется известными параметрами
+генератора:
+
+\[\theta_{i\ell j}=\left[\frac1n\sum_t I_j(\eta_j(t))\bigl(A_{ij}^{(\ell)}c_i\tanh(X_{t-\ell}^i)\bigr)^2\right]^{1/2}.\]
+
+Для гауссова механизма используется \(I_j=1/\sigma_j^2\), для
+бернуллиевского --- \(p_j(1-p_j)\), для пуассоновского --- экспонента
+ограниченного натурального параметра. Эталон агрегируется максимумом по
+лагам. Это заданная Fisher-характеристика бенчмарка, а не отдельно
+верифицированный конечный интервенционный эффект.
+
+В сохранённом генераторе пуассоновская интенсивность ограничивается при
+\(\eta=3\), тогда как эталонная кривизна использует верхнюю границу 4.
+Поэтому отдельно проверена область насыщения. Во всех 150 системах со
+смешанными семействами из 1 497 000 пуассоновских значений параметра
+только одно превысило 3. Пересчёт эталона с учётом нулевой производной
+ограничения вне допустимого интервала воспроизвёл те же ранговые
+корреляции для всех девяти сохранённых вариантов оценивания. Графовые
+показатели от эталонной силы не зависят. Приведённые результаты
+относятся к сохранённой Fisher-характеристике; она не отождествляется с
+точным KL при конечном вмешательстве.
+
+Параметр L1-регуляризации равен 0,01; предел числа итераций оптимизатора
+--- 100, внешних итераций --- 8. Двухэтапная Fisher-подгонка отключена.
+Порог 0,05 сохранён в конфигурации, но основные выводы основаны на
+площади под кривой «точность --- полнота» (AUPRC) и ранговой корреляции,
+не на выборе этого порога. Дополнительная L2-регуляризация в классе
+оценивателя по умолчанию равна нулю.
+
+Для контекста на рис. 1 также показаны вариант без стандартизации,
+условный VAR-Granger и KL gain. Последние два используют полную
+Ridge-VAR и ограниченную модель без всех лагов исследуемого источника;
+коэффициент Ridge равен 0,001. VAR-Granger оценивает относительное
+уменьшение среднеквадратичной ошибки, KL gain --- половину логарифма
+отношения ошибок ограниченной и полной моделей. Это дополнительные
+сравнительные статистики, а не негауссовы расширения IG-DYNOTEARS.
+
+Для каждой системы отдельно вычисляются AUPRC по всем внедиагональным
+парам переменных и корреляция Спирмена с эталоном только на истинных
+рёбрах. Затем показатели усредняются по системам. Сравнение является
+парным: разные оценки проверяются на одних и тех же данных. Интервалы
+для средних разностей взяты из сохранённой бутстреп-оценки по системам.
+
+\hypertarget{ux440ux435ux437ux443ux43bux44cux442ux430ux442ux44b}{%
+\section{6.
+Результаты}\label{ux440ux435ux437ux443ux43bux44cux442ux430ux442ux44b}}
+
+\begin{longtable}[]{@{}p{.46\linewidth}p{.18\linewidth}p{.27\linewidth}@{}}
+\toprule
+Оценка & AUPRC графа & Spearman на истинных рёбрах\tabularnewline
+\midrule
+\endhead
+DYNOTEARS raw & 0.8514 & 0.6262\tabularnewline
+IG-DYNOTEARS Fisher standard & 0.8509 & 0.6359\tabularnewline
+IG-DYNOTEARS Fisher original-scale & 0.7532 & 0.7520\tabularnewline
+\bottomrule
+\end{longtable}
+
+\emph{Таблица 1. Средние показатели по 200 системам. Fisher standard ---
+оценка на стандартизованных предикторах; Fisher original-scale ---
+оценка в исходных координатах после обучения со стандартизацией.}
+
+Средний прирост ранговой корреляции original-scale относительно сырых
+коэффициентов равен 0,1258; 95\%-й бутстреп-интервал составляет
+{[}0,1092; 0,1422{]}. Средняя разность AUPRC равна −0,0982 с интервалом
+{[}−0,1220; −0,0744{]}. Следовательно, увеличение согласованности с
+эталоном сопровождается ухудшением обнаружения носителя. Оба результата
+существенны для выбора оценочного функционала.
+
+\begin{figure}
+\centering
+\includegraphics[width=15cm,height=\textheight]{vladimirovea-support_vs_effect_tradeoff.png}
+\caption{Качество восстановления графа и ранжирования истинных
+связей. Каждая точка соответствует среднему по одному варианту
+оценивания.}
+\end{figure}
+
+\begin{longtable}[]{@{}p{.46\linewidth}p{.18\linewidth}p{.27\linewidth}@{}}
+\toprule
+Режим & Средняя разность & 95\%-й интервал\tabularnewline
+\midrule
+\endhead
+S1 & 0.0196 & {[}0.0146; 0.0254{]}\tabularnewline
+S3 & 0.2122 & {[}0.1851; 0.2395{]}\tabularnewline
+S4 & 0.0275 & {[}0.0222; 0.0329{]}\tabularnewline
+S6 & 0.2438 & {[}0.2193; 0.2691{]}\tabularnewline
+\bottomrule
+\end{longtable}
+
+\emph{Таблица 2. Парная разность Spearman: Fisher original-scale минус
+сырые коэффициенты DYNOTEARS. В каждом режиме --- 50 систем; интервалы
+получены бутстрепом.}
+
+\begin{figure}
+\centering
+\includegraphics[width=15cm,height=\textheight]{vladimirovea-fisher_vs_raw_delta_by_regime.png}
+\caption{Изменение качества ранжирования по режимам с 95\%-ми
+бутстреп-интервалами.}
+\end{figure}
+
+Наибольший прирост наблюдается в S3 и S6, специально построенных для
+расхождения коэффициентной и распределительной шкал. В гауссовом S1
+прирост меньше. Такая зависимость согласуется с целью стресс-теста,
+однако не позволяет переносить средний выигрыш на произвольные реальные
+данные. Дополнительные варианты без стандартизации и условный
+VAR-Granger не следует смешивать с основной парой: они изменяют не
+только шкалу результата, но и процедуру подгонки либо статистику оценки.
+
+\hypertarget{ux43eux431ux441ux443ux436ux434ux435ux43dux438ux435-ux438-ux43eux433ux440ux430ux43dux438ux447ux435ux43dux438ux44f}{%
+\section{7. Обсуждение и
+ограничения}\label{ux43eux431ux441ux443ux436ux434ux435ux43dux438ux435-ux438-ux43eux433ux440ux430ux43dux438ux447ux435ux43dux438ux44f}}
+
+Оценка на истинных рёбрах отвечает на диагностический вопрос: правильно
+ли упорядочены существующие связи при известном носителе. В прикладной
+задаче носитель неизвестен. Поэтому этот показатель нельзя использовать
+как готовую процедуру выбора наиболее важных причин. Необходимо
+одновременно контролировать ложные рёбра и проверять качество итогового
+отбора.
+
+Гауссовость относится к оценивателю, а не ко всем данным эксперимента.
+Для смешанных механизмов Fisher-оценка остаётся модельным приближением.
+Полученные результаты не доказывают идентифицируемость нелинейных
+механизмов и не заменяют проверки корректности локальных условных
+моделей. Экспоненциальные семейства, альтернативные оценочные функции и
+отдельные внешние бенчмарки требуют собственных сопоставлений.
+
+Причинная интерпретация требует обоснованного порядка лагов,
+достаточного наблюдаемого набора переменных и предпосылок
+идентифицируемости. Текущая версия не учитывает скрытое смешение.
+Одновременная структура в основном эксперименте не проверяется.
+Воспроизводимость на заранее заданных синтетических режимах не является
+доказательством применимости к произвольным реальным процессам.
+
+Непосредственные дальнейшие шаги --- согласовать вычисление эталона в
+области насыщения, проверить влияние центрирования и опорной точки,
+расширить диапазон длины рядов и сравнить ранжирование при одинаковом
+контроле ложных рёбер. Это отдельные проверки, результаты которых не
+включены в приведённые числа.
+
+\hypertarget{ux437ux430ux43aux43bux44eux447ux435ux43dux438ux435}{%
+\section{8.
+Заключение}\label{ux437ux430ux43aux43bux44eux447ux435ux43dux438ux435}}
+
+Предложена гауссова версия IG-DYNOTEARS с Fisher-взвешенной
+регуляризацией и распределительной оценкой ребра. На сохранённом
+контролируемом бенчмарке original-scale оценка лучше согласуется с
+заданным Fisher-эталоном, чем модуль коэффициента DYNOTEARS.
+Одновременно обнаружение носителя графа ухудшается. Поэтому результат
+метода следует оценивать по двум отдельным критериям: наличию связей и
+порядку существующих связей. Интерпретация полученных оценок
+ограничивается выбранной моделью, опорной точкой и операционным
+определением эталона.
+
+\hypertarget{ux441ux43fux438ux441ux43eux43a-ux43bux438ux442ux435ux440ux430ux442ux443ux440ux44b}{%
+\section{Список
+литературы}\label{ux441ux43fux438ux441ux43eux43a-ux43bux438ux442ux435ux440ux430ux442ux443ux440ux44b}}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  Amari S. Information Geometry and Its Applications. Springer. 2016.
+  \url{https://doi.org/10.1007/978-4-431-55978-8}
+\item
+  Granger C. W. J. Investigating Causal Relations by Econometric Models
+  and Cross-spectral Methods. Econometrica 37(3):424--438. 1969.
+  \url{https://doi.org/10.2307/1912791}
+\item
+  Schreiber T. Measuring Information Transfer. Physical Review Letters
+  85(2):461--464. 2000. \url{https://doi.org/10.1103/PhysRevLett.85.461}
+\item
+  Runge J., Nowack P., Kretschmer M., Flaxman S., Sejdinovic D.
+  Detecting and quantifying causal associations in large nonlinear time
+  series datasets. Science Advances 5(11):eaau4996. 2019.
+  \url{https://doi.org/10.1126/sciadv.aau4996}
+\item
+  Runge J. Discovering contemporaneous and lagged causal relations in
+  autocorrelated nonlinear time series datasets. Proceedings of UAI,
+  PMLR 124:1388--1397. 2020.
+  \url{https://proceedings.mlr.press/v124/runge20a.html}
+\item
+  Zheng X., Aragam B., Ravikumar P., Xing E. P. DAGs with NO TEARS:
+  Continuous Optimization for Structure Learning. Advances in Neural
+  Information Processing Systems 31. 2018.
+  \url{https://proceedings.neurips.cc/paper/2018/hash/e347c51419ffb23ca3fd5050202f9c3d-Abstract.html}
+\item
+  Pamfil R., Sriwattanaworachai N., Desai S., Pilgerstorfer P.,
+  Georgatzis K., Beaumont P., Aragam B. DYNOTEARS: Structure Learning
+  from Time-Series Data. Proceedings of AISTATS, PMLR 108:1595--1605.
+  2020. \url{https://proceedings.mlr.press/v108/pamfil20a.html}
+\item
+  Koller D., Friedman N. Probabilistic Graphical Models: Principles and
+  Techniques. MIT Press. 2009.
+  \url{https://mitpress.mit.edu/9780262013192/probabilistic-graphical-models/}
+\end{enumerate}
+
+\newpage
+
+\hypertarget{ig-dynotears-information-geometric-edge-ranking-in-multivariate-time-series}{%
+\section{IG-DYNOTEARS: Information-Geometric Edge Ranking in
+Multivariate Time
+Series}\label{ig-dynotears-information-geometric-edge-ranking-in-multivariate-time-series}}
+
+\textbf{Eduard A. Vladimirov}
+
+Moscow Institute of Physics and Technology (National Research
+University), Phystech School of Applied Mathematics and Informatics; 9
+Institutskiy Lane, Dolgoprudny, Moscow Region, 141701, Russia. Email:
+ymnik432@gmail.com.
+
+\textbf{Abstract.} This study considers directed relation discovery in
+multivariate time series with an additional requirement: the detected
+relations must be ranked by their contribution to the conditional
+distribution of the target variable. The Gaussian version of
+IG-DYNOTEARS combines a dynamic regression model, Fisher-weighted
+regularization, and a distributional edge score. In a controlled
+experiment involving 200 synthetic systems with 30 variables,
+original-scale scoring increases Spearman correlation on known true
+edges with the prescribed Fisher reference from 0.626 to 0.752. At the
+same time, the area under the precision--recall curve for graph recovery
+decreases from 0.851 to 0.753. These findings motivate separate
+evaluation of graph structure and the ranking of existing edges. The
+interpretation of the score is limited by its reference point, model
+specification, and the absence of hidden-confounding adjustment.
+
+\textbf{Keywords:} multivariate time series; directed relations;
+DYNOTEARS; Fisher information; edge ranking; sparse models.
+
+\textbf{Funding.} This work received no external funding.
+
+\hypertarget{references}{%
+\section{References}\label{references}}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  Amari S. Information Geometry and Its Applications. Springer. 2016.
+  \url{https://doi.org/10.1007/978-4-431-55978-8}
+\item
+  Granger C. W. J. Investigating Causal Relations by Econometric Models
+  and Cross-spectral Methods. Econometrica 37(3):424--438. 1969.
+  \url{https://doi.org/10.2307/1912791}
+\item
+  Schreiber T. Measuring Information Transfer. Physical Review Letters
+  85(2):461--464. 2000. \url{https://doi.org/10.1103/PhysRevLett.85.461}
+\item
+  Runge J., Nowack P., Kretschmer M., Flaxman S., Sejdinovic D.
+  Detecting and quantifying causal associations in large nonlinear time
+  series datasets. Science Advances 5(11):eaau4996. 2019.
+  \url{https://doi.org/10.1126/sciadv.aau4996}
+\item
+  Runge J. Discovering contemporaneous and lagged causal relations in
+  autocorrelated nonlinear time series datasets. Proceedings of UAI,
+  PMLR 124:1388--1397. 2020.
+  \url{https://proceedings.mlr.press/v124/runge20a.html}
+\item
+  Zheng X., Aragam B., Ravikumar P., Xing E. P. DAGs with NO TEARS:
+  Continuous Optimization for Structure Learning. Advances in Neural
+  Information Processing Systems 31. 2018.
+  \url{https://proceedings.neurips.cc/paper/2018/hash/e347c51419ffb23ca3fd5050202f9c3d-Abstract.html}
+\item
+  Pamfil R., Sriwattanaworachai N., Desai S., Pilgerstorfer P.,
+  Georgatzis K., Beaumont P., Aragam B. DYNOTEARS: Structure Learning
+  from Time-Series Data. Proceedings of AISTATS, PMLR 108:1595--1605.
+  2020. \url{https://proceedings.mlr.press/v108/pamfil20a.html}
+\item
+  Koller D., Friedman N. Probabilistic Graphical Models: Principles and
+  Techniques. MIT Press. 2009.
+  \url{https://mitpress.mit.edu/9780262013192/probabilistic-graphical-models/}
+\end{enumerate}
+
+\hypertarget{ux441ux432ux435ux434ux435ux43dux438ux44f-ux43eux431-ux430ux432ux442ux43eux440ux435-author-information}{%
+\section{Сведения об авторе / Author
+information}\label{ux441ux432ux435ux434ux435ux43dux438ux44f-ux43eux431-ux430ux432ux442ux43eux440ux435-author-information}}
+
+\textbf{Владимиров Эдуард Анатольевич (р. 2001)} --- аспирант
+Физтех-школы прикладной математики и информатики Московского
+физико-технического института (национального исследовательского
+университета), кафедра интеллектуальных систем. Автор для переписки:
+ymnik432@gmail.com.
+
+\textbf{Vladimirov Eduard A. (b. 2001)} --- PhD student, Phystech School
+of Applied Mathematics and Informatics, Moscow Institute of Physics and
+Technology (National Research University), Department of Intelligent
+Systems. Corresponding author: ymnik432@gmail.com.
+
+\end{document}
